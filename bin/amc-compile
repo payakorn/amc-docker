@@ -1,13 +1,17 @@
 #!/bin/bash
-# Build a project's documents — what AMC's "Update documents" button does.
-#
-# Three steps, in the order the GUI runs them:
+# Build a project's documents — what AMC's "Update documents" button does,
+# done twice, then the per-copy solutions. The same order as build-sitting.sh:
 #
 #   prepare --mode s   compile the LaTeX into the subject PDF, the corrected
-#                      copy, and the positions file (where every box landed)
-#   prepare --mode b   extract the scoring rules from the same source
+#                      copy, the catalog and the positions file (where every
+#                      box landed)
 #   meptex             load the positions file into the layout database, which
-#                      is what data capture later matches scans against
+#                      is what data capture later matches scans against; it
+#                      runs before mode b, or the student-ID bubbles are not read
+#   prepare --mode b   extract the scoring rules from the same source
+#   (again)            the cover's question total comes from the previous
+#                      compile's .aux, so a single pass prints "??"
+#   prepare --mode k   DOC-indiv-solution.pdf, each copy's sheet filled in
 #
 # Skipping meptex is the classic way to get a project that prints fine and then
 # fails every scan, so it is not optional here.
@@ -30,7 +34,7 @@ while getopts ":n:qh" opt; do
   case "$opt" in
     n) copies=$OPTARG ;;
     q) quiet=1 ;;
-    h) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    h) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option -$OPTARG" >&2; exit 2 ;;
   esac
 done
@@ -60,35 +64,42 @@ mkdir -p "$AMC_data" "$AMC_cr/corrections/jpg" "$AMC_cr/corrections/pdf" \
 n_copies=$copies
 [ -n "$n_copies" ] || { [ "$AMC_nombre_copies" != "0" ] && n_copies=$AMC_nombre_copies; }
 
-prepare_args=(--mode s --with "$AMC_moteur_latex_b"
-              --data "$AMC_data"
-              --out-sujet "$AMC_doc_question"
-              --out-corrige "$AMC_doc_solution"
-              --out-calage "$AMC_doc_setting")
+prepare_args=(--with "$AMC_moteur_latex_b" --data "$AMC_data")
 [ -n "$n_copies" ] && prepare_args+=(--n-copies "$n_copies")
 
 # </dev/null everywhere: a LaTeX error otherwise parks pdflatex at its
 # interactive "?" prompt and the job hangs forever instead of failing.
-say "compiling with $AMC_moteur_latex_b${n_copies:+ ($n_copies copies)}"
-if ! timeout 900 auto-multiple-choice prepare "${prepare_args[@]}" "$AMC_texsrc" </dev/null; then
-  echo "!! LaTeX compilation failed — read the log above for the first error" >&2
-  exit 1
-fi
+for pass in 1 2; do
+  say "pass $pass/2: compiling with $AMC_moteur_latex_b${n_copies:+ ($n_copies copies)}"
+  if ! timeout 900 auto-multiple-choice prepare --mode s "${prepare_args[@]}" \
+         --out-sujet "$AMC_doc_question" --out-corrige "$AMC_doc_solution" \
+         --out-calage "$AMC_doc_setting" --out-catalog "$AMC_doc_catalog" \
+         "$AMC_texsrc" </dev/null; then
+    echo "!! LaTeX compilation failed — read the log above for the first error" >&2
+    exit 1
+  fi
+  [ -s "$AMC_doc_question" ] || { echo "!! $AMC_doc_question was not produced" >&2; exit 1; }
 
-[ -s "$AMC_doc_question" ] || { echo "!! $AMC_doc_question was not produced" >&2; exit 1; }
+  say "pass $pass/2: loading the page layout"
+  if ! timeout 300 auto-multiple-choice meptex --src "$AMC_doc_setting" --data "$AMC_data" </dev/null; then
+    echo "!! meptex failed — data capture would not be able to match any scan" >&2
+    exit 1
+  fi
 
-say "extracting scoring rules"
-if ! timeout 300 auto-multiple-choice prepare --mode b --data "$AMC_data" "$AMC_texsrc" </dev/null; then
-  echo "!! could not extract scoring data — marking will not work until this passes" >&2
-  exit 1
-fi
+  say "pass $pass/2: extracting scoring rules"
+  if ! timeout 300 auto-multiple-choice prepare --mode b "${prepare_args[@]}" "$AMC_texsrc" </dev/null; then
+    echo "!! could not extract scoring data — marking will not work until this passes" >&2
+    exit 1
+  fi
+done
 
-say "loading the page layout"
-if ! timeout 300 auto-multiple-choice meptex --src "$AMC_doc_setting" --data "$AMC_data" </dev/null; then
-  echo "!! meptex failed — data capture would not be able to match any scan" >&2
+say "one solution sheet per copy"
+if ! timeout 900 auto-multiple-choice prepare --mode k "${prepare_args[@]}" \
+       --out-corrige-indiv DOC-indiv-solution.pdf "$AMC_texsrc" </dev/null; then
+  echo "!! could not build DOC-indiv-solution.pdf (the exam itself is built)" >&2
   exit 1
 fi
 
 pages=$(pdfinfo "$AMC_doc_question" 2>/dev/null | awk '/^Pages:/{print $2}')
 echo
-echo "built $AMC_doc_question (${pages:-?} pages) and $AMC_doc_solution in $project"
+echo "built $AMC_doc_question (${pages:-?} pages), $AMC_doc_solution, $AMC_doc_catalog and DOC-indiv-solution.pdf in $project"

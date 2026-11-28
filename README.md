@@ -206,7 +206,7 @@ terminal, on the desktop or through `docker compose exec amc`:
 | Command | Does |
 |---|---|
 | `amc-check <project>` | the exam repo's own pre-compile checkers |
-| `amc-compile <project>` | *Update documents*: compile, extract scoring, load the layout |
+| `amc-compile <project>` | *Update documents*, done right: compile, load the layout, extract scoring, all twice (so the cover count is filled in), then one solution sheet per copy |
 | `amc-capture <project> [files…]` | extract page images and read the boxes |
 | `amc-mark <project>` | apply the scoring rules, then associate |
 | `amc-export -f csv <project>` | write the marks out |
