@@ -125,15 +125,19 @@ if [ ! -f "$HOME/.AMC.d/cf.default.xml" ]; then
   <defaut_moteur_latex_b>${AMC_LATEX_ENGINE:-pdflatex}</defaut_moteur_latex_b>
   <defaut_encodage_csv>UTF-8</defaut_encodage_csv>
   <defaut_encodage_liste>UTF-8</defaut_encodage_liste>
-  <pdf_viewer>evince %f</pdf_viewer>
-  <img_viewer>ristretto %f</img_viewer>
-  <csv_viewer>mousepad %f</csv_viewer>
+  <pdf_viewer>evince</pdf_viewer>
+  <img_viewer>ristretto</img_viewer>
+  <csv_viewer>mousepad</csv_viewer>
   <dir_opener>thunar %d</dir_opener>
   <html_browser>xdg-open %u</html_browser>
   <conserve_taille>1</conserve_taille>
 </global>
 XML
 fi
+# AMC runs the viewers as exec(viewer, file): only html_browser and dir_opener
+# take %u/%d. Earlier images seeded "evince %f", which made the Question,
+# Solution and Catalog buttons do nothing; repair preferences seeded then.
+sed -i -E 's#<(pdf_viewer|img_viewer|csv_viewer)>([a-z-]+) %f</#<\1>\2</#' "$HOME/.AMC.d/cf.default.xml"
 
 # ---------------------------------------------------------------------------
 # Desktop niceties: a shortcut to AMC on the desktop, and (by default) AMC

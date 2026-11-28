@@ -75,6 +75,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       # AMC shells out to these for scan handling and PDF assembly
       poppler-utils imagemagick ghostscript \
       procps locales fonts-dejavu fonts-liberation fonts-thai-tlwg \
+      # libnotify's GObject bindings: without them AMC's desktop opens with a
+      # "Please install libnotify" warning
+      gir1.2-notify-0.7 \
  && rm -rf /var/lib/apt/lists/*
 
 # ---------------------------------------------------------------------------
