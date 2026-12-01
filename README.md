@@ -71,7 +71,6 @@ The PDFs land in `exams/thai-exam/quiz/` and `exams/english-exam/final/`
 |---|---|
 | `exams/thai-exam/quiz` | Thai cover page, N random questions per chapter, short choices in a 2×2 grid |
 | `exams/english-exam/final` | Labelled parts, repeated on the answer sheet; a table and a chart in questions |
-| `exams/english-exam/types` | Every AMC question type with its own scoring rule, formulas, diagrams, per-copy random numbers |
 
 The questions are made-up samples and the student lists are fake.
 
