@@ -45,6 +45,16 @@ mkdir -p "$HOME/.vnc"
 printf '%s\n' "$VNC_PASSWORD" | "$vncpass_tool" -f > "$HOME/.vnc/passwd"
 chmod 600 "$HOME/.vnc/passwd"
 
+# VNC_PASSWORD=none: no password at all, for a workshop room where everyone
+# opens the desktop in the browser. macOS Screen Sharing refuses such a server,
+# so vnc://... stops working; noVNC in the browser does not mind.
+if [ "$VNC_PASSWORD" = "none" ]; then
+  vnc_auth=(-SecurityTypes None)
+  log "VNC_PASSWORD=none: the desktop has no password"
+else
+  vnc_auth=(-rfbauth "$HOME/.vnc/passwd" -SecurityTypes VncAuth)
+fi
+
 # ---------------------------------------------------------------------------
 # Exposure.
 #
@@ -76,7 +86,9 @@ if [ "$amc_exposed" = 1 ]; then
     log "  the page asks for it once per browser; set AMC_WEB_TOKEN in .env to pick your own"
   fi
 
-  if [ "$VNC_PASSWORD" = "amc2026" ] || [ "$VNC_PASSWORD" = "change-me" ]; then
+  if [ "$VNC_PASSWORD" = "none" ]; then
+    log "warning: VNC_PASSWORD=none and the ports are open: anyone on this network can use the desktop"
+  elif [ "$VNC_PASSWORD" = "amc2026" ] || [ "$VNC_PASSWORD" = "change-me" ]; then
     log "warning: VNC_PASSWORD is still the example value — change it in .env"
   fi
 
@@ -208,8 +220,7 @@ log "starting $(basename "$vnc_server") on :1 (${VNC_GEOMETRY}, rfb port ${VNC_P
   -geometry "$VNC_GEOMETRY" \
   -depth "$VNC_DEPTH" \
   -rfbport "$VNC_PORT" \
-  -rfbauth "$HOME/.vnc/passwd" \
-  -SecurityTypes VncAuth \
+  "${vnc_auth[@]}" \
   -AlwaysShared \
   -desktop "Auto Multiple Choice" \
   -localhost=0 &

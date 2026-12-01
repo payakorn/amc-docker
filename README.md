@@ -291,7 +291,7 @@ The ones that matter most:
 | `EXAM_REPO` | Folder mounted at `/work/repo`. Default `./exams` (the examples); an absolute path for your own exams. |
 | `SSH_DIR` | SSH keys for `git push` from the container. Default `./ssh` (empty). |
 | `AMC_PROJECTS_SUBDIR` | Folder inside it holding projects (`exam`, or `.`). |
-| `VNC_PASSWORD` | Password for the desktop and Screen Sharing. Change it. |
+| `VNC_PASSWORD` | Password for the desktop and Screen Sharing. Change it. `none` turns the password off (browser only; macOS Screen Sharing then refuses to connect). |
 | `VNC_GEOMETRY` | Desktop size, e.g. `1920x1200`. |
 | `BIND_ADDR` | `127.0.0.1` (default) keeps everything on the Mac mini only; `0.0.0.0` opens both front doors to the LAN. |
 | `WEB_PORT` | Web interface port on the host, default `6090`. `NOVNC_PORT` (`6091`) and `VNC_PORT` (`6092`) alongside it. |
