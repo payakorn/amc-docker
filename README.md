@@ -54,8 +54,13 @@ cd ~/projects/amc-docker
 docker compose up -d
 ```
 
-The first start builds the image: TeX Live and AMC, roughly 2–3 GB, 10–20
-minutes. Later starts take a couple of seconds.
+The first start downloads the ready-made image `ghcr.io/payakorn/amc-desktop`
+(TeX Live and AMC, roughly 2–3 GB, a few minutes; Intel/AMD and Apple Silicon).
+Later starts take a couple of seconds. GitHub Actions rebuilds the image on
+every push to `main` that touches the `Dockerfile`, `entrypoint.sh`, `bin/` or
+`web/`; `docker compose pull && docker compose up -d` picks up the new one. To
+build it locally instead (to try a `Dockerfile` change before pushing), run
+`docker compose build`, 10–20 minutes the first time.
 
 **3. Build an example exam.**
 
