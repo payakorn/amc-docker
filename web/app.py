@@ -291,7 +291,7 @@ def run_status(project: Path, name: str | None = None) -> dict:
 # descending into while scanning for ones nested inside them.
 _SCAN_SKIP = {
     ".git", "node_modules", "__pycache__", ".venv", "venv", ".cache",
-    "dist", "build", "target", ".next", "questions",
+    "dist", "build", "target", ".next", "questions", "common",
 }
 
 
@@ -466,12 +466,18 @@ async def project_files(name: str, _: None = Guard):
         add(p)
     for p in sorted(path.glob("*.csv")):
         add(p)
-    # The shared question bank lives beside the projects, not inside them, and
-    # editing it is most of the reason this editor exists.
-    questions = PROJECTS_DIR / "questions"
-    if questions.is_dir():
-        for p in sorted(questions.rglob("*.tex")):
-            add(p)
+    # The question bank lives beside the projects, not inside them, and editing
+    # it is most of the reason this editor exists. Use the nearest questions/
+    # walking up from the project to PROJECTS_DIR, so each exam repo (or each
+    # workshop participant's folder) shows its own bank, not a neighbor's.
+    for d in [path, *path.parents]:
+        questions = d / "questions"
+        if questions.is_dir():
+            for p in sorted(questions.rglob("*.tex")):
+                add(p)
+            break
+        if d == PROJECTS_DIR or PROJECTS_DIR not in d.parents:
+            break
 
     return {"files": files}
 
