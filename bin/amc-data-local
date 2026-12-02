@@ -1,0 +1,148 @@
+#!/bin/bash
+# Keep AMC's databases on the container's own disk when the exam folder is a
+# Windows folder.
+#
+# AMC keeps each project's state in SQLite files under <project>/data. On
+# Windows, Docker Desktop shares C:\... with the container over 9p, which does
+# not give SQLite working file locks: opening a project then fails with
+# "attempt to write a readonly database", or hangs. Here each project's data/
+# becomes a symlink to /home/amc/amc-data/<project path>, a Linux disk (the
+# amc-home volume), so SQLite never touches the share. Everything else (the
+# LaTeX, scans, PDFs, exports) stays in the project folder as before.
+#
+# Mode (AMC_DATA_LOCAL in .env): auto (default) turns it on when the exam
+# folder is a 9p/drvfs share or fails a SQLite write test; 1 forces it on,
+# 0 off. The entrypoint decides once per start and records the answer in
+# ~/.amc-data-local, which later calls read.
+#
+# Usage:
+#   amc-data-local --init        decide the mode, then convert every project
+#   amc-data-local [-q] DIR...   convert these projects (no-op when off)
+#   amc-data-local [-q]          convert every project under the exam folder
+#   amc-data-local --empty-only  same, but only projects whose data/ is
+#                                missing or empty (safe while AMC is running)
+#
+# The data in /home/amc/amc-data survives restarts and image updates; it is
+# lost only if the amc-home volume is deleted (docker compose down -v).
+
+set -uo pipefail
+
+repo="${AMC_REPO:-/work/repo}"
+store="$HOME/amc-data"
+state="$HOME/.amc-data-local"
+quiet=0
+empty_only=0
+init=0
+
+say() { [ "$quiet" = 1 ] || printf 'amc-data-local: %s\n' "$*"; }
+
+# Does SQLite work on this folder? Run in a subprocess with a timeout: on a
+# bad share it can hang rather than fail.
+sqlite_ok() {
+  local probe="$1/.amc-sqlite-probe-$$"
+  timeout 15 python3 - "$probe" <<'PY' >/dev/null 2>&1
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1], timeout=5)
+c.execute("create table if not exists t (x)")
+c.execute("begin immediate")
+c.execute("insert into t values (1)")
+c.commit()
+assert c.execute("select count(*) from t").fetchone()[0] >= 1
+c.close()
+PY
+  local rc=$?
+  rm -f "$probe" "$probe-journal" "$probe-wal" "$probe-shm" 2>/dev/null
+  return $rc
+}
+
+decide() {
+  local mode="${AMC_DATA_LOCAL:-auto}" why
+  case "$mode" in
+    1|on|yes|true) why="AMC_DATA_LOCAL=$mode"; mode=on ;;
+    0|off|no|false) why="AMC_DATA_LOCAL=$mode"; mode=off ;;
+    *)
+      local line
+      line=$(awk -v d="$repo" '$2 == d' /proc/mounts | tail -1)
+      if printf '%s' "$line" | grep -qE ' 9p |drvfs|^[A-Za-z]:\\'; then
+        mode=on; why="the exam folder is a Windows share (${line%% *})"
+      elif [ -d "$repo" ] && [ -w "$repo" ] && ! sqlite_ok "$repo"; then
+        mode=on; why="SQLite cannot write in $repo"
+      else
+        mode=off; why="SQLite works in $repo"
+      fi ;;
+  esac
+  printf '%s\n' "$mode" > "$state"
+  say "databases on the container disk: $mode ($why)"
+}
+
+is_on() { [ "$(cat "$state" 2>/dev/null)" = on ]; }
+
+# One project: make <project>/<data> a symlink into the store.
+convert() {
+  local proj rel data target
+  proj=$(cd "$1" 2>/dev/null && pwd -P) || { say "no such folder: $1"; return 1; }
+  [ -f "$proj/options.xml" ] || { say "not an AMC project (no options.xml): $proj"; return 1; }
+  rel=$(amc-opts "$proj" data 2>/dev/null); rel="${rel:-data}"
+  case "$rel" in /*) return 0 ;; esac          # already outside the project
+  rel="${rel#%PROJET/}"
+  data="$proj/$rel"
+  target="$store${proj}/${rel}"
+
+  if [ -L "$data" ]; then
+    [ "$(readlink "$data")" = "$target" ] && { mkdir -p "$target"; return 0; }
+    say "leaving $data alone: it already points elsewhere ($(readlink "$data"))"
+    return 0
+  fi
+  if [ -d "$data" ] && [ -n "$(ls -A "$data" 2>/dev/null)" ]; then
+    [ "$empty_only" = 1 ] && return 0
+  fi
+
+  mkdir -p "$target" || return 1
+  if [ -d "$data" ]; then
+    # Copy what is there (a half-written database from a failed attempt
+    # included: AMC rebuilds or repairs it), then swap the folder for a link.
+    if [ -z "$(ls -A "$target")" ]; then
+      cp -a "$data/." "$target/" 2>/dev/null || say "warning: could not copy everything from $data"
+    fi
+    mv "$data" "$data.moving-$$" || { say "cannot move $data"; return 1; }
+    if ln -s "$target" "$data"; then
+      rm -rf "$data.moving-$$"
+    else
+      mv "$data.moving-$$" "$data"
+      say "cannot make a symlink in $proj; clone amc-docker inside WSL instead (README, Windows)"
+      return 1
+    fi
+  else
+    mkdir -p "$(dirname "$data")"
+    ln -s "$target" "$data" || { say "cannot make a symlink in $proj"; return 1; }
+  fi
+  say "$proj: $rel -> $target"
+}
+
+all_projects() {
+  find "$repo" -maxdepth 6 \( -name .git -o -name data -o -name cr -o -name _build -o -name node_modules \) -prune \
+    -o -name options.xml -type f -print 2>/dev/null | while read -r f; do dirname "$f"; done
+}
+
+args=()
+for a in "$@"; do
+  case "$a" in
+    --init) init=1 ;;
+    -q) quiet=1 ;;
+    --empty-only) empty_only=1; quiet=1 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+    *) args+=("$a") ;;
+  esac
+done
+
+[ "$init" = 1 ] && decide
+is_on || exit 0
+mkdir -p "$store"
+
+rc=0
+if [ ${#args[@]} -gt 0 ]; then
+  for p in "${args[@]}"; do convert "$p" || rc=1; done
+else
+  while read -r p; do convert "$p" || rc=1; done < <(all_projects)
+fi
+exit $rc

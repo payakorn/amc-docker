@@ -130,6 +130,14 @@ docker compose up -d
 - The desktop is at <http://localhost:6091/vnc.html> as on the Mac; for a separate window use
   TigerVNC or RealVNC Viewer on `localhost:6092` instead of Screen Sharing.
 - `docker exec amc …` and `docker compose exec amc …` work unchanged in PowerShell.
+- AMC's databases (each project's `data/`) live inside the container. Docker Desktop
+  shares `C:\…` over 9p, where SQLite cannot lock its files: AMC then reports
+  "attempt to write a readonly database" or hangs on opening a project. At every start
+  `amc-data-local` notices this and turns each `data/` into a link to
+  `/home/amc/amc-data/…` (the `amc-home` volume); everything else stays in the project
+  folder. `docker compose down -v` deletes that volume, and the captures and marks with it.
+  `AMC_DATA_LOCAL=1` or `0` in `.env` forces it on or off. Cloning inside WSL
+  (`\\wsl$\Ubuntu\home\<you>`) avoids the share altogether.
 
 A step-by-step guide for lecturers (both systems, with exam templates) is in
 [amc-exam-guide](https://github.com/payakorn/amc-exam-guide).

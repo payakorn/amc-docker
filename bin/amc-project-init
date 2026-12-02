@@ -129,6 +129,7 @@ XML
 
 mkdir -p "$dir/data" "$dir/cr/corrections/jpg" "$dir/cr/corrections/pdf" \
          "$dir/cr/diagnostic" "$dir/cr/zooms" "$dir/scans" "$dir/exports"
+amc-data-local -q "$dir" 2>/dev/null || true   # Windows: databases off the C: share
 
 echo "wrote $out (engine: $engine, source: $texfile)"
 echo "Open AMC and pick '$(basename "$dir")' from the project list."

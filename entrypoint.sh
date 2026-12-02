@@ -159,6 +159,21 @@ projects_dir=$(realpath -m "$AMC_PROJECTS_DIR")
 sed -i -E "s#<rep_projets>[^<]*</rep_projets>#<rep_projets>${projects_dir}</rep_projets>#" "$HOME/.AMC.d/cf.default.xml"
 
 # ---------------------------------------------------------------------------
+# AMC's databases on a Windows exam folder.
+#
+# SQLite cannot lock files on the 9p share Docker Desktop uses for C:\..., so
+# AMC reports "readonly database" or hangs. amc-data-local decides (auto, or
+# AMC_DATA_LOCAL=1/0) and, when needed, makes each project's data/ a symlink
+# to the container's own disk. Done before AMC starts; a background pass every
+# 20 s picks up projects added later (only those not yet holding data).
+# ---------------------------------------------------------------------------
+export AMC_REPO
+amc-data-local --init 2>&1 | while read -r l; do log "$l"; done
+if [ "$(cat "$HOME/.amc-data-local" 2>/dev/null)" = on ]; then
+  ( while sleep 20; do amc-data-local --empty-only; done ) &
+fi
+
+# ---------------------------------------------------------------------------
 # Desktop niceties: a shortcut to AMC on the desktop, and (by default) AMC
 # launched automatically so the browser lands straight in the application.
 # Delete ~/.config/autostart/amc.desktop, or set AMC_AUTOSTART=0, to get a

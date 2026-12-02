@@ -39,6 +39,8 @@ services:
       AMC_LATEX_ENGINE: ${AMC_LATEX_ENGINE:-pdflatex}
       AMC_AUTOSTART: ${AMC_AUTOSTART:-1}
       AMC_REPO: /work/repo
+      # Windows: keep AMC's databases off the C: share (auto, 1 or 0); see bin/amc-data-local
+      AMC_DATA_LOCAL: ${AMC_DATA_LOCAL:-auto}
       # Web interface. AMC_WEB=0 turns it off and leaves the desktop alone.
       # AMC_WEB_TOKEN is only needed if you publish the port beyond localhost:
       # this service runs shell commands on request, so treat it accordingly.

@@ -14,6 +14,7 @@ set -uo pipefail
 
 project=${1:-$PWD}
 project=${project%/}
+amc-data-local -q "$project" 2>/dev/null || true   # Windows: databases off the C: share
 [ -d "$project" ] || { echo "no such directory: $project" >&2; exit 1; }
 
 root=$(dirname "$project")            # the exam/ folder holding the checkers
