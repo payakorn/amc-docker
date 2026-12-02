@@ -124,7 +124,8 @@ git config --global pull.rebase false 2>/dev/null || true
 # AMC's global preferences, seeded once.
 #
 # Only written if absent, so anything changed in AMC's own Preferences dialog
-# survives a restart (the home directory is a named volume).
+# survives a restart (the home directory is a named volume), except the
+# projects directory, which is reset below.
 # ---------------------------------------------------------------------------
 mkdir -p "$HOME/.AMC.d/Models"
 if [ ! -f "$HOME/.AMC.d/cf.default.xml" ]; then
@@ -150,6 +151,12 @@ fi
 # take %u/%d. Earlier images seeded "evince %f", which made the Question,
 # Solution and Catalog buttons do nothing; repair preferences seeded then.
 sed -i -E 's#<(pdf_viewer|img_viewer|csv_viewer)>([a-z-]+) %f</#<\1>\2</#' "$HOME/.AMC.d/cf.default.xml"
+
+# AMC rewrites rep_projets to the last folder used (Project > Open > Directory),
+# so a later start would open in some old sub-folder. Point it back at the
+# exam repo at every start.
+projects_dir=$(realpath -m "$AMC_PROJECTS_DIR")
+sed -i -E "s#<rep_projets>[^<]*</rep_projets>#<rep_projets>${projects_dir}</rep_projets>#" "$HOME/.AMC.d/cf.default.xml"
 
 # ---------------------------------------------------------------------------
 # Desktop niceties: a shortcut to AMC on the desktop, and (by default) AMC
