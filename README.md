@@ -87,12 +87,13 @@ shows up in `git status`; keep it out of commits with
 `git update-index --skip-worktree .env`.
 
 **Open it.** <http://localhost:6090/> for the web interface. The desktop is
-at <http://localhost:6091/>, password `VNC_PASSWORD`, and the web interface's
+at <http://localhost:6091/> (no password by default), and the web interface's
 **Desktop ↗** button opens it for you.
 
 For a smoother desktop session than the browser gives (marking hundreds of
 papers, for instance), macOS's built-in Screen Sharing talks to the same
-desktop: `open vnc://localhost:6092`.
+desktop: `open vnc://localhost:6092`. Screen Sharing needs a password, so set
+`VNC_PASSWORD` in `.env` first.
 
 ### On Windows
 
@@ -296,7 +297,7 @@ The ones that matter most:
 | `EXAM_REPO` | Folder mounted at `/work/repo`. Default `./exams` (the examples); an absolute path for your own exams. |
 | `SSH_DIR` | SSH keys for `git push` from the container. Default `./ssh` (empty). |
 | `AMC_PROJECTS_SUBDIR` | Folder inside it holding projects (`exam`, or `.`). |
-| `VNC_PASSWORD` | Password for the desktop and Screen Sharing. Change it. `none` turns the password off (browser only; macOS Screen Sharing then refuses to connect). |
+| `VNC_PASSWORD` | Password for the desktop. Default `none`: no password, browser only (macOS Screen Sharing refuses to connect). Set one (6+ characters) for Screen Sharing or before opening the ports. |
 | `VNC_GEOMETRY` | Desktop size, e.g. `1920x1200`. |
 | `BIND_ADDR` | `127.0.0.1` (default) keeps everything on the Mac mini only; `0.0.0.0` opens both front doors to the LAN. |
 | `WEB_PORT` | Web interface port on the host, default `6090`. `NOVNC_PORT` (`6091`) and `VNC_PORT` (`6092`) alongside it. |
@@ -357,7 +358,7 @@ web interface runs commands and writes to the exam repo**:
   restarts, and prints it — `docker compose logs amc | grep token`. Each
   browser is asked for it once and remembers it. Set `AMC_WEB_TOKEN` in `.env`
   to choose your own instead.
-- **The startup log warns** if `VNC_PASSWORD` is still the example value.
+- **The startup log warns** if `VNC_PASSWORD` is `none` or still an example value.
 
 To publish on one interface only — the wired LAN, say, but not a guest
 network — put that address in `BIND_ADDR` instead of `0.0.0.0`. If the Mac

@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-: "${VNC_PASSWORD:=amc2026}"   # >=6 chars: VNC password tools reject shorter
+: "${VNC_PASSWORD:=none}"   # none = no password; otherwise >=6 chars
 : "${VNC_GEOMETRY:=1600x1000}"
 : "${VNC_DEPTH:=24}"
 : "${NOVNC_PORT:=6080}"
@@ -272,7 +272,8 @@ ready_host=localhost
 ready_novnc="${AMC_NOVNC_PUBLIC_PORT:-$NOVNC_PORT}"
 ready_web="${AMC_WEB_PUBLIC_PORT:-$AMC_WEB_PORT}"
 
-log "ready — desktop: http://${ready_host}:${ready_novnc}/vnc.html (password: ${VNC_PASSWORD})"
+if [ "$VNC_PASSWORD" = "none" ]; then ready_pw="no password"; else ready_pw="password: ${VNC_PASSWORD}"; fi
+log "ready — desktop: http://${ready_host}:${ready_novnc}/vnc.html (${ready_pw})"
 [ "$AMC_WEB" = "1" ] && log "        web:     http://${ready_host}:${ready_web}/" || true
 wait -n
 log "a service exited; stopping container"
