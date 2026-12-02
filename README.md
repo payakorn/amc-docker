@@ -45,9 +45,8 @@ runs natively on Apple Silicon — no emulation, no `--platform` flag, no Rosett
 **1. Install a container runtime.** [OrbStack](https://orbstack.dev) is the
 lighter, faster choice on Apple Silicon; Docker Desktop works identically.
 
-**2. Clone and start.** Nothing to configure: `.env` is ready, and
-`exams/examples/` holds two working example exams, with example scans to
-mark.
+**2. Clone and start.** Nothing to configure: `.env` is ready. `exams/` is
+empty: it is where your AMC projects go (mounted at `/work/repo`).
 
 ```bash
 git clone git@github.com:payakorn/amc-docker.git ~/projects/amc-docker
@@ -63,39 +62,19 @@ every push to `main` that touches the `Dockerfile`, `entrypoint.sh`, `bin/` or
 build it locally instead (to try a `Dockerfile` change before pushing), run
 `docker compose build`, 10–20 minutes the first time.
 
-**3. Build an example exam.**
+**3. Add a project and build it.** Put a project folder (one with an
+`options.xml`, or make one with `docker exec amc amc-project-init -e xelatex
+/work/repo/<course>/<sitting>`) under `exams/`, then:
 
 ```bash
-docker exec amc sh /work/repo/examples/build-sitting.sh /work/repo/examples/thai-exam/quiz
-docker exec amc sh /work/repo/examples/build-sitting.sh /work/repo/examples/english-exam/final
-```
-
-The PDFs land in `exams/examples/thai-exam/quiz/` and
-`exams/examples/english-exam/final/`
-(`DOC-sujet.pdf` is the exam). Both are also in the web interface's project list.
-
-| Example | What it shows |
-|---|---|
-| `exams/examples/thai-exam/quiz` | Thai cover page, N random questions per chapter, short choices in a 2×2 grid |
-| `exams/examples/english-exam/final` | Labeled parts, repeated on the answer sheet; a table and a chart in questions |
-
-The questions are made-up samples and the student lists are fake.
-
-**4. Mark the example scans.** Each sitting has filled answer sheets in
-`scans/` (`final-scans-example.pdf`, `quiz-scans-example.pdf`). Build the
-sitting first, unchanged, then:
-
-```bash
-F=/work/repo/examples/english-exam/final
-docker exec amc amc-capture $F
+F=/work/repo/<course>/<sitting>
+docker exec amc amc-compile $F        # DOC-sujet.pdf is the exam
+docker exec amc amc-capture $F        # after copying the scans into $F/scans/
 docker exec amc amc-mark $F
 docker exec amc amc-export -f csv $F
 ```
 
-The English final gives 20, 16.5, 13 and 10 out of 20. `exams/examples/README.txt`
-has the same steps.
-
-**5. Your own exams (optional).** Set `EXAM_REPO` in `.env` to an absolute path
+**4. Your own exam repo (optional).** Set `EXAM_REPO` in `.env` to an absolute path
 (`/Users/<you>/projects`, Compose does not expand `~`) and run `docker compose
 up -d` again. To push from inside the container, also set `SSH_DIR`,
 `GIT_USER_NAME` and `GIT_USER_EMAIL`. `.env` is tracked, so a personal value

@@ -19,5 +19,7 @@ exams/**/*.aux
 exams/**/*.log
 exams/**/DOC-calage.xy
 exams/**/DOC-*.pdf
-# Per-lecturer exam copies for the workshop (local only)
+# Local only: per-lecturer workshop copies, and exam material that is not public
 workshop/
+exams/*
+!exams/.gitkeep
